@@ -11,8 +11,8 @@ android {
         applicationId = "com.vandal.camrip"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     buildTypes {
@@ -63,6 +63,7 @@ dependencies {
     implementation("androidx.media3:media3-common:$media3")
 
     implementation("io.github.sceneview:sceneview:2.2.1")
+    implementation("jp.co.cyberagent.android:gpuimage:2.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

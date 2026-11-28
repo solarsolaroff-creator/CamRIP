@@ -120,11 +120,18 @@ fun exportClip(context: Context, clip: Clip?, effects: List<EffectItem>, shapes:
         } catch (_: Throwable) {}
     }
     var tempBlackFile: File? = null
+    var tempPhotoFile: File? = null
     val edited = if (clip != null) {
         val mime = context.contentResolver.getType(Uri.parse(clip.uri)) ?: ""
         if (mime.startsWith("image")) {
             val durUs = ((if (clip.endMs > 0) clip.endMs - clip.startMs else clip.durationMs).coerceAtLeast(1000L)) * 1000L
-            val imageItem = MediaItem.Builder().setUri(Uri.parse(clip.uri)).build()
+            val photoFx = effects.filter { isPhotoEffectType(it.type) }
+            val srcUri = if (photoFx.isNotEmpty()) {
+                applyPhotoEffectsToUri(context, Uri.parse(clip.uri), photoFx)?.also {
+                    if (it.scheme == "file") tempPhotoFile = File(it.path ?: "")
+                } ?: Uri.parse(clip.uri)
+            } else Uri.parse(clip.uri)
+            val imageItem = MediaItem.Builder().setUri(srcUri).build()
             EditedMediaItem.Builder(imageItem).setDurationUs(durUs).setFrameRate(30).setEffects(Effects(emptyList(), videoEffects)).build()
         } else {
             val mediaItemBuilder = MediaItem.Builder().setUri(Uri.parse(clip.uri))
@@ -166,11 +173,11 @@ fun exportClip(context: Context, clip: Clip?, effects: List<EffectItem>, shapes:
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                 val ok = saveToGallery(context, outFile)
-                outFile.delete(); tempBlackFile?.delete()
+                outFile.delete(); tempBlackFile?.delete(); tempPhotoFile?.delete()
                 onDone(ok, if (ok) "Сохранено в Movies/CamRIP" else "Не удалось сохранить в галерею")
             }
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                outFile.delete(); tempBlackFile?.delete()
+                outFile.delete(); tempBlackFile?.delete(); tempPhotoFile?.delete()
                 if (exportException.errorCodeName == "ERROR_CODE_CANCELLED") onDone(false, "Экспорт отменён")
                 else onDone(false, "Ошибка экспорта: ${exportException.errorCodeName}: ${exportException.message ?: ""}")
             }

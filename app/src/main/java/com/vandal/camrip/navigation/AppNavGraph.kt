@@ -80,7 +80,7 @@ fun AppNavGraph() {
                 settings = settings,
                 appliedEffect = appliedEffect,
                 onBack = { navController.popBackStack() },
-                onOpenEffects = { clipId -> navController.navigate(Routes.effects(projectId, clipId)) }
+                onOpenEffects = { clipId, isImage -> navController.navigate(Routes.effects(projectId, clipId, isImage)) }
             )
         }
 
@@ -88,12 +88,15 @@ fun AppNavGraph() {
             route = Routes.EFFECTS,
             arguments = listOf(
                 navArgument("projectId") { type = NavType.LongType },
-                navArgument("clipId") { type = NavType.LongType }
+                navArgument("clipId") { type = NavType.LongType },
+                navArgument("isImage") { type = NavType.BoolType }
             )
         ) { backStackEntry ->
             val clipId = backStackEntry.arguments?.getLong("clipId") ?: 0L
+            val isImage = backStackEntry.arguments?.getBoolean("isImage") ?: false
             EffectsScreen(
                 clipId = clipId,
+                isImage = isImage,
                 onApply = { effect ->
                     navController.previousBackStackEntry?.savedStateHandle?.set("applied_effect", encodeEffect(effect))
                     navController.popBackStack()

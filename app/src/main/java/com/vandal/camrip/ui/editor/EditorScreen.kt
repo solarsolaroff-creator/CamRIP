@@ -75,7 +75,9 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -89,7 +91,7 @@ fun EditorScreen(
     settings: SettingsRepository,
     appliedEffect: EffectItem?,
     onBack: () -> Unit,
-    onOpenEffects: (Long) -> Unit
+    onOpenEffects: (Long, Boolean) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -122,13 +124,31 @@ fun EditorScreen(
     }
 
     val previewEffects = remember(clipEffects) { clipEffects.flatMap { it.toMedia3Effects() } }
+    val photoFx = remember(clipEffects) { clipEffects.filter { isPhotoEffectType(it.type) } }
+    val photoPreviewUri by androidx.compose.runtime.produceState<Uri?>(
+        initialValue = null,
+        selectedClip?.uri,
+        photoFx.map { it.id to it.type to it.intensity }
+    ) {
+        val c = selectedClip
+        val mime = c?.let { context.contentResolver.getType(Uri.parse(it.uri)) ?: "" } ?: ""
+        value = if (c != null && mime.startsWith("image") && photoFx.isNotEmpty()) {
+            withContext(Dispatchers.IO) { applyPhotoEffectsToUri(context, Uri.parse(c.uri), photoFx) }
+        } else null
+    }
 
-    val player = remember(selectedClip?.uri, selectedClip?.durationMs, clipEffects.map { it.id to it.type to it.intensity to it.angleZ to it.scale }) {
+    val player = remember(
+        selectedClip?.uri,
+        selectedClip?.durationMs,
+        photoPreviewUri,
+        clipEffects.map { it.id to it.type to it.intensity to it.angleZ to it.scale }
+    ) {
         selectedClip?.let {
             ExoPlayer.Builder(context).build().apply {
                 val mime = context.contentResolver.getType(Uri.parse(it.uri)) ?: ""
                 val mediaItem = if (mime.startsWith("image")) {
-                    MediaItem.Builder().setUri(Uri.parse(it.uri)).setImageDurationMs(it.durationMs.coerceAtLeast(1000L)).build()
+                    val src = photoPreviewUri ?: Uri.parse(it.uri)
+                    MediaItem.Builder().setUri(src).setImageDurationMs(it.durationMs.coerceAtLeast(1000L)).build()
                 } else MediaItem.fromUri(Uri.parse(it.uri))
                 setMediaItem(mediaItem)
                 try { setVideoEffects(previewEffects) } catch (_: Throwable) {}
@@ -213,7 +233,13 @@ fun EditorScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Добавить", style = MaterialTheme.typography.titleLarge)
                 Button(onClick = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)); showSheet = false }, modifier = Modifier.fillMaxWidth()) { Text("Добавить видео/фото") }
-                Button(onClick = { selectedClip?.let { onOpenEffects(it.id) }; showSheet = false }, enabled = selectedClip != null, modifier = Modifier.fillMaxWidth()) { Text("Эффекты") }
+                Button(onClick = {
+                    selectedClip?.let {
+                        val isImage = (context.contentResolver.getType(android.net.Uri.parse(it.uri)) ?: "").startsWith("image")
+                        onOpenEffects(it.id, isImage)
+                    }
+                    showSheet = false
+                }, enabled = selectedClip != null, modifier = Modifier.fillMaxWidth()) { Text("Эффекты") }
                 Button(onClick = { pickModel.launch("*/*"); showSheet = false }, enabled = selectedClip != null, modifier = Modifier.fillMaxWidth()) { Text("Импорт 3D-модели (.glb/.gltf)") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {

@@ -17,10 +17,15 @@ data class EffectDef(val type: String, val title: String, val category: String, 
 @Composable
 fun EffectsScreen(
     clipId: Long,
+    isImage: Boolean = false,
     onApply: (EffectItem) -> Unit,
     onBack: () -> Unit
 ) {
-    val categories = listOf("3D-трансформации", "Свет и цвет")
+    val categories = buildList {
+        add("3D-трансформации")
+        add("Свет и цвет")
+        if (isImage) add("Фотоэффекты")
+    }
     var selectedCategory by remember { mutableStateOf(categories.first()) }
 
     val effects = remember {
@@ -42,6 +47,18 @@ fun EffectsScreen(
             EffectDef("rgb_cool", "Холодный RGB", "Свет и цвет"),
             EffectDef("fade", "Затемнение", "Свет и цвет"),
             EffectDef("punch", "Панч", "Свет и цвет"),
+            EffectDef("photo_sepia", "Сепия", "Фотоэффекты"),
+            EffectDef("photo_vignette", "Виньетка", "Фотоэффекты"),
+            EffectDef("photo_sketch", "Скетч", "Фотоэффекты"),
+            EffectDef("photo_toon", "Мультяшный", "Фотоэффекты"),
+            EffectDef("photo_emboss", "Тиснение", "Фотоэффекты"),
+            EffectDef("photo_pixel", "Пиксели", "Фотоэффекты"),
+            EffectDef("photo_posterize", "Постеризация", "Фотоэффекты"),
+            EffectDef("photo_sharpen", "Резкость", "Фотоэффекты"),
+            EffectDef("photo_monochrome", "Монохром", "Фотоэффекты"),
+            EffectDef("photo_saturation", "Насыщенность", "Фотоэффекты"),
+            EffectDef("photo_hue", "Оттенок", "Фотоэффекты"),
+            EffectDef("photo_blur", "Блюр фото", "Фотоэффекты"),
         )
     }
 
