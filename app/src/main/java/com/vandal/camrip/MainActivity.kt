@@ -4,19 +4,26 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import com.vandal.camrip.data.SettingsRepository
 import com.vandal.camrip.navigation.AppNavGraph
 import com.vandal.camrip.ui.theme.DesignTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,9 +105,63 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = if (themeName == "light") light else dark, shapes = shapes, typography = typography) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppNavGraph()
+                    Box(Modifier.fillMaxSize()) {
+                        AppNavGraph()
+                        UpdateChecker()
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun UpdateChecker() {
+    val context = LocalContext.current
+    var updateTag by remember { mutableStateOf<String?>(null) }
+    var updateUrl by remember { mutableStateOf<String?>(null) }
+    var dismissedTag by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            try {
+                val latest = withContext(Dispatchers.IO) {
+                    val text = URL("https://api.github.com/repos/solarsolaroff-creator/CamRIP/releases/latest").readText()
+                    val json = JSONObject(text)
+                    val tag = json.optString("tag_name", "")
+                    val url = json.optString("html_url", "https://github.com/solarsolaroff-creator/CamRIP/releases/latest")
+                    tag to url
+                }
+                val tag = latest.first.removePrefix("v").trim()
+                val current = try {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+                } catch (_: Exception) { "" }
+                if (tag.isNotBlank() && current.isNotBlank() && tag != current && latest.first != dismissedTag) {
+                    updateTag = latest.first
+                    updateUrl = latest.second
+                }
+            } catch (_: Exception) { }
+            delay(60_000L)
+        }
+    }
+
+    val tag = updateTag
+    val url = updateUrl
+    if (tag != null && tag != dismissedTag) {
+        AlertDialog(
+            onDismissRequest = { dismissedTag = tag },
+            title = { Text("Доступно обновление") },
+            text = { Text("Найдена новая версия CamRIP: $tag. Обновить?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismissedTag = tag
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url ?: "https://github.com/solarsolaroff-creator/CamRIP/releases/latest"))
+                    context.startActivity(intent)
+                }) { Text("Обновить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { dismissedTag = tag }) { Text("Позже") }
+            }
+        )
     }
 }
