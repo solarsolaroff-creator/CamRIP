@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                 "green" -> DesignTokens.Secondary
                 "blue" -> DesignTokens.Tertiary
                 "orange" -> Color(0xFFFFA94F)
+                "winter" -> Color(0xFF8FD3FF)
                 else -> DesignTokens.Primary
             }
             val dark = when {

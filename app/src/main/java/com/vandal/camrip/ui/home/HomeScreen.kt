@@ -1,5 +1,6 @@
 package com.vandal.camrip.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -16,7 +17,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +51,7 @@ fun HomeScreen(
     }
     val asciiBg by (settings?.asciiBg ?: kotlinx.coroutines.flow.flowOf("off")).collectAsState(initial = "off")
     val asciiBgUrl by (settings?.asciiBgUrl ?: kotlinx.coroutines.flow.flowOf("")).collectAsState(initial = "")
+    val accent by (settings?.accent ?: kotlinx.coroutines.flow.flowOf("pink")).collectAsState(initial = "pink")
 
     Scaffold(
         topBar = {
@@ -77,6 +81,7 @@ fun HomeScreen(
                 "builtin", "on" -> AsciiKaleidoscopeBackground(Modifier.fillMaxSize())
                 "url" -> if (asciiBgUrl.isNotBlank()) AndroidView(factory = { ctx -> android.webkit.WebView(ctx).apply { this.settings.javaScriptEnabled = true; this.settings.domStorageEnabled = true; setBackgroundColor(android.graphics.Color.TRANSPARENT); isClickable = false; isFocusable = false; loadUrl(asciiBgUrl) } }, update = { if (it.url != asciiBgUrl) it.loadUrl(asciiBgUrl) }, modifier = Modifier.fillMaxSize())
             }
+            if (accent == "winter") SnowOverlay(Modifier.fillMaxSize())
         if (projects.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,4 +129,35 @@ private fun formatDate(ts: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", 
 private fun randomProjectName(): String {
     val chars = ('a'..'z') + ('0'..'9')
     return (1..(10..16).random()).map { chars.random() }.joinToString("")
+}
+
+private data class SnowFlake(val x: Float, val y: Float, val r: Float, val a: Float)
+
+@Composable
+private fun SnowOverlay(modifier: Modifier = Modifier) {
+    val flakes = remember {
+        List(40) {
+            SnowFlake(
+                x = kotlin.random.Random.nextFloat(),
+                y = kotlin.random.Random.nextFloat(),
+                r = 2f + kotlin.random.Random.nextFloat() * 4f,
+                a = 0.3f + kotlin.random.Random.nextFloat() * 0.7f
+            )
+        }
+    }
+    var tick by remember { mutableStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(32L)
+            tick++
+        }
+    }
+    Canvas(modifier) {
+        val t = tick.toFloat()
+        flakes.forEach { f ->
+            val x = (f.x * size.width + t * f.r * 0.15f) % size.width
+            val y = (f.y * size.height + t * f.r * 0.6f) % size.height
+            drawCircle(color = Color.White.copy(alpha = f.a * 0.7f), radius = f.r, center = Offset(x, y))
+        }
+    }
 }
