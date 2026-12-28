@@ -11,8 +11,8 @@ android {
         applicationId = "com.vandal.camrip"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.4.10"
+        versionCode = 17
+        versionName = "1.4.11"
     }
 
     buildTypes {
